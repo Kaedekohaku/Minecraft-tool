@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>回路・トラップとコマンド解説</title>
+<style>
+:root{--bg:#eef0ea;--card:#fff;--ink:#1d231c;--line:#b9c0b4;--red:#b3261e;color-scheme:light dark}
+@media(prefers-color-scheme:dark){:root{--bg:#1b1f1a;--card:#262b25;--ink:#e8ece4;--line:#4a5346;--red:#ff6b5e}}
+body{margin:0 auto;max-width:720px;padding:16px;background:var(--bg);color:var(--ink);font-family:system-ui,sans-serif;line-height:1.7}
+h2{border-bottom:4px solid var(--red);margin-top:32px}
+details,.box{background:var(--card);border:1px solid var(--line);padding:10px 14px;margin:8px 0}
+summary{cursor:pointer;font-weight:700}
+pre{overflow-x:auto;line-height:1.5}
+select,input,button{font:inherit;padding:6px;margin:4px 4px 4px 0;max-width:100%}
+input{width:9em}
+code{display:block;word-break:break-all;border-left:4px solid var(--red);padding-left:10px}
+a{color:var(--red)}
+</style>
+</head>
+<body>
+<a href="./">建築エディターに戻る</a>
+<h1>回路・トラップとコマンド解説</h1>
+
+<h2>コマンド結果プレビュー</h2>
+<div class="box">
+<select id="ed"><option value="j">Java版</option><option value="b">統合版</option></select>
+<select id="cmd"></select>
+<p id="about"></p>
+<div id="fields"></div>
+<code id="out"></code>
+<button id="copy">コマンドをコピー</button>
+<p><b>実行するとこうなる</b><br><span id="res" aria-live="polite"></span></p>
+<small>入力内容からの予想です。実際の実行には権限（チートON）が必要です。</small>
+</div>
+
+<h2>回路テンプレート</h2>
+<p>特記がなければ上から見た配置です。粉＝レッドストーンダスト。</p>
+<div id="circuits"></div>
+<h2>トラップテンプレート</h2>
+<div id="traps"></div>
+
+<script>
+const C=[
+["NOT回路（反転）","入力ONで出力OFF。","レバー → 粉 → ブロック → 松明(ブロックの反対側面) → 粉 → ランプ"],
+["高速クロック","ONの間、点滅し続ける。コンパレーターは減算モード（前の松明を点灯）。","レバー → コンパレーター → 粉\n              ↑         ↓\n              粉   ←   粉\n（出力の粉をコンパレーターの横に戻す）"],
+["ボタンでON/OFF切替","1回押すとON、もう1回でOFF。銅の電球を使うので1.21以降。","ボタン → 粉 → 銅の電球 → コンパレーター → 粉 → 出力"]];
+const T=[
+["矢の発射トラップ","踏むと矢が飛ぶ。ディスペンサーに矢を入れる。","[ディスペンサー→][感圧板]\n（矢印は発射口の向き。横から見ても同じ高さ）"],
+["落とし穴の床","レバーONで床が閉じ、OFFで開く。","横から見た図\n[レバーで動く粘着ピストン→][床ブロック]\n                            ↓ 深い穴\n（ピストンは床と同じ高さに埋める）"],
+["落下式モンスタートラップ","暗い部屋で湧いた敵を水で運んで落とし、とどめを刺して回収。","1. 暗い湧き部屋を高所に作る\n2. 水路は最大8ブロックで中央の穴へ\n3. 落下22ブロックでゾンビは体力が残りわずか\n4. 下にホッパーとチェストを置く"]];
+for(const[id,list]of[["circuits",C],["traps",T]])
+  document.getElementById(id).innerHTML=list.map(([n,d,p])=>`<details><summary>${n}</summary><p>${d}</p><pre>${p}</pre></details>`).join("");
+
+const $=i=>document.getElementById(i);
+const who="対象（@p=一番近い人）";
+const M={
+give:["アイテムを渡す",[[who,"@p"],["アイテムID","diamond"],["個数","5"]],v=>`give ${v[0]} ${v[1]} ${v[2]}`,v=>`${v[0]} の持ち物に ${v[1]} が ${v[2]} 個入ります。`],
+tp:["瞬間移動させる",[[who,"@p"],["X","0"],["Y","80"],["Z","0"]],v=>`tp ${v.join(" ")}`,v=>`${v[0]} が X=${v[1]}, Y=${v[2]}, Z=${v[3]} へ移動します（~は今の位置基準）。`],
+effect:["ステータス効果をつける",[[who,"@p"],["効果ID","speed"],["秒数","30"],["強さ(0=Lv1)","1"]],(v,e)=>`effect ${e=="j"?"give ":""}${v.join(" ")}`,v=>`${v[0]} に ${v[1]} レベル${+v[3]+1} が ${v[2]} 秒つきます。`],
+summon:["モブなどを出す",[["種類ID","zombie"],["位置","~ ~ ~"]],v=>`summon ${v.join(" ")}`,v=>`位置 ${v[1]} に ${v[0]} が1体現れます。`],
+time:["時刻を変える",[["時刻(day/noon/night/midnight)","day"]],v=>`time set ${v[0]}`,v=>`ワールドの時刻が ${v[0]} になります。`],
+weather:["天気を変える",[["天気(clear/rain/thunder)","clear"]],v=>`weather ${v[0]}`,v=>`天気が ${v[0]} になります。`],
+fill:["範囲をブロックで埋める",[["始点 X Y Z","0 64 0"],["終点 X Y Z","4 66 4"],["ブロックID","stone"]],v=>`fill ${v.join(" ")}`,v=>{
+ const a=v[0].trim().split(/\s+/).map(Number),b=v[1].trim().split(/\s+/).map(Number);
+ if(a.length!=3||b.length!=3||[...a,...b].some(isNaN))return "座標は数字3つで入力すると個数を計算します。";
+ const s=a.map((x,i)=>Math.abs(x-b[i])+1),n=s[0]*s[1]*s[2];
+ return n>32768?`${n}ブロックは上限32768を超えるため失敗します。`:`${s.join("×")}（${n}ブロック）が ${v[2]} に置き換わります。元のブロックは消えます。`}],
+gamemode:["ゲームモードを変える",[["モード(survival/creative/adventure/spectator)","creative"],[who,"@p"]],v=>`gamemode ${v.join(" ")}`,v=>`${v[1]} が ${v[0]} モードになります。`],
+kill:["対象を倒す",[["対象","@e[type=zombie]"]],v=>`kill ${v[0]}`,v=>`${v[0]} に当てはまる対象がすべて倒れます。@e だけだとプレイヤーや置物も消えるので注意。`]};
+$("cmd").innerHTML=Object.entries(M).map(([k,m])=>`<option value="${k}">/${k}：${m[0]}</option>`).join("");
+function pick(){
+ const m=M[$("cmd").value];
+ $("about").textContent="できること："+m[0];
+ $("fields").replaceChildren(...m[1].map(([label,val])=>{
+  const l=document.createElement("label"),i=document.createElement("input");
+  l.style.display="block";i.value=val;i.oninput=show;l.append(label+" ",i);return l}));
+ show();
+}
+function show(){
+ const m=M[$("cmd").value],v=[...$("fields").querySelectorAll("input")].map((i,n)=>i.value.trim()||m[1][n][1]);
+ $("out").textContent="/"+m[2](v,$("ed").value);
+ $("res").textContent=m[3](v);
+}
+$("cmd").onchange=pick;$("ed").onchange=show;
+$("copy").onclick=()=>navigator.clipboard.writeText($("out").textContent).then(()=>$("copy").textContent="コピーしました",()=>$("copy").textContent="コピーできませんでした");
+pick();
+</script>
+</body>
+</html>
