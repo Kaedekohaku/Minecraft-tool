@@ -3,6 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<!-- OrbitControls 内部の bare import "three" を解決するための import map -->
+<script type="importmap">
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}
+</script>
 <title>BlockForge Studio 3D</title>
 <style>
 :root{color-scheme:dark;--bg:#0b1118;--panel:#131e29;--line:#263746;--text:#e8f1f7;--muted:#9aabba;--accent:#48d6b0}
@@ -69,7 +73,7 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.m
 import {OrbitControls} from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/controls/OrbitControls.js';
 const el=id=>document.getElementById(id);
 const types=[
- ['草ブロック','grass_block',0x6d9f4b],['石','stone',0x858b91],['丸石','cobblestone',0x777d82],['オークの木材','oak_planks',0xb8874e],['オークの原木','oak_log',0x765337],['ガラス','glass',0x9bd9dc],['レンガ','bricks',0x9b5547],['白色コンクリート','white_concrete',0xd8d8d2],['砂','sand',0xd6c17c],['水','water',0x397ec4],['葉','oak_leaves',0x477d3d],['松明','torch',0xf3b94e]
+ ['草ブロック','grass_block',0x6d9f4b],['石','stone',0x858b91],['丸石','cobblestone',0x777d82],['オークの木材','oak_planks',0xb8874e],['オークの原木','oak_log',0x765337],['ガラス','glass',0x9bd9dc],['レンガ','bricks',0x9b5547],['白色コンクリート','white_concrete',0xd8d8d2],['砂','sand',0xd6c17c],['水','water',0x397ec4],['葉','oak_leaves',0x477d3d],['松明','torch',0xf3b94e],['耕地','farmland',0x76543b]
 ];
 let selected=types[3],mode='place',blocks=new Map(),showGrid=true,layer=-1;
 const key=(x,y,z)=>`${x},${y},${z}`;
